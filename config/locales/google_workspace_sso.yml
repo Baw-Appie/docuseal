@@ -1,0 +1,67 @@
+# Google Workspace SSO (이 포크 전용 기능)
+# 업스트림 config/locales/i18n.yml 과의 병합 충돌을 피하기 위해 별도 파일로 관리한다.
+# en, ko 외의 로케일은 config.i18n.fallbacks 설정에 따라 en 으로 표시된다.
+en:
+  google_workspace_sso:
+    title: Google Workspace SSO
+    nav_title: Google SSO
+    description: Allow users to sign in with their Google Workspace account. Only users who have already been added in Settings > Users can sign in.
+    setup_step_1: In Google Cloud Console, open APIs & Services > Credentials and create an OAuth client ID of type "Web application".
+    setup_step_2: Add the redirect URI below to "Authorized redirect URIs".
+    setup_step_3: Enter the issued Client ID, Client Secret and your Google Workspace domain below.
+    redirect_uri: Authorized redirect URI
+    allowed_domains: Allowed Google Workspace domains
+    allowed_domains_hint: Primary domain of your Google Workspace organization. Separate multiple domains with commas. Personal Gmail accounts are always rejected.
+    sign_in_with_google: Sign in with Google
+    sign_in_with_google_workspace_account: Sign in with your Google Workspace account.
+    disable_password_login: Disable sign in with email and password
+    disable_password_login_hint: When enabled, users of this account can only sign in with Google. Password sign in, password reset and invitation links are blocked. If Google sign in stops working, set the %{env}=true environment variable on the server to temporarily allow password sign in.
+    password_login_allowed_by_env: Password sign in is temporarily allowed because the %{env} environment variable is set.
+    password_login_disabled: Sign in with email and password is disabled. Please sign in with Google.
+    remove_settings: Remove Google SSO settings
+    settings_removed: Google SSO settings have been removed.
+    client_credentials_required: Client ID and Client Secret are required.
+    allowed_domains_required: At least one allowed domain is required.
+    invalid_domains: 'Invalid domain: %{domains}'
+    errors:
+      not_configured: Google sign in is not configured.
+      access_denied: Google sign in was cancelled.
+      invalid_state: Google sign in session has expired. Please try again.
+      invalid_token: Unable to verify the Google sign in response. Please try again.
+      token_request_failed: Unable to complete Google sign in. Please check the Google SSO settings.
+      email_not_verified: Your Google account email is not verified.
+      domain_not_allowed: This Google account does not belong to an allowed Google Workspace domain.
+      user_not_found: No user is registered with this Google account email. Please ask your administrator to add you.
+      user_inactive: This user is archived or locked.
+ko:
+  google_workspace_sso:
+    title: Google Workspace SSO
+    nav_title: Google SSO
+    description: 사용자가 Google Workspace 계정으로 로그인할 수 있도록 합니다. 설정 > 사용자에 미리 추가된 사용자만 로그인할 수 있습니다.
+    setup_step_1: Google Cloud Console의 API 및 서비스 > 사용자 인증 정보에서 "웹 애플리케이션" 유형의 OAuth 클라이언트 ID를 만듭니다.
+    setup_step_2: 아래 리디렉션 URI를 "승인된 리디렉션 URI"에 추가합니다.
+    setup_step_3: 발급된 클라이언트 ID, 클라이언트 보안 비밀번호, Google Workspace 도메인을 아래에 입력합니다.
+    redirect_uri: 승인된 리디렉션 URI
+    allowed_domains: 허용할 Google Workspace 도메인
+    allowed_domains_hint: Google Workspace 조직의 기본 도메인입니다. 여러 개는 쉼표로 구분합니다. 개인 Gmail 계정은 항상 거부됩니다.
+    sign_in_with_google: Google로 로그인
+    sign_in_with_google_workspace_account: Google Workspace 계정으로 로그인하세요.
+    disable_password_login: 이메일/비밀번호 로그인 비활성화
+    disable_password_login_hint: 활성화하면 이 계정의 사용자는 Google로만 로그인할 수 있습니다. 비밀번호 로그인, 비밀번호 재설정, 초대 링크가 차단됩니다. Google 로그인이 동작하지 않게 되면 서버에 %{env}=true 환경 변수를 지정해 비밀번호 로그인을 임시로 허용할 수 있습니다.
+    password_login_allowed_by_env: "%{env} 환경 변수가 지정되어 있어 비밀번호 로그인이 임시로 허용된 상태입니다."
+    password_login_disabled: 이메일/비밀번호 로그인이 비활성화되어 있습니다. Google로 로그인하세요.
+    remove_settings: Google SSO 설정 삭제
+    settings_removed: Google SSO 설정이 삭제되었습니다.
+    client_credentials_required: 클라이언트 ID와 클라이언트 보안 비밀번호를 입력하세요.
+    allowed_domains_required: 허용할 도메인을 하나 이상 입력하세요.
+    invalid_domains: '올바르지 않은 도메인: %{domains}'
+    errors:
+      not_configured: Google 로그인이 설정되지 않았습니다.
+      access_denied: Google 로그인이 취소되었습니다.
+      invalid_state: Google 로그인 세션이 만료되었습니다. 다시 시도하세요.
+      invalid_token: Google 로그인 응답을 확인할 수 없습니다. 다시 시도하세요.
+      token_request_failed: Google 로그인을 완료할 수 없습니다. Google SSO 설정을 확인하세요.
+      email_not_verified: Google 계정 이메일이 인증되지 않았습니다.
+      domain_not_allowed: 허용된 Google Workspace 도메인의 계정이 아닙니다.
+      user_not_found: 이 Google 계정 이메일로 등록된 사용자가 없습니다. 관리자에게 사용자 추가를 요청하세요.
+      user_inactive: 보관되었거나 잠긴 사용자입니다.

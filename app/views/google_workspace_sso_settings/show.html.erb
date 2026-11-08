@@ -1,0 +1,77 @@
+<% content_for(:native_title, t('google_workspace_sso.nav_title')) if turbo_native_app? %>
+<div class="flex flex-wrap space-y-4 md:flex-nowrap md:space-y-0">
+  <%= render 'shared/settings_nav' %>
+  <div class="flex-grow max-w-xl mx-auto min-w-0">
+    <h1 class="text-3xl md:text-4xl font-bold mb-4"><%= t('google_workspace_sso.title') %></h1>
+    <p class="mb-4">
+      <%= t('google_workspace_sso.description') %>
+    </p>
+    <div class="alert mb-6 items-start">
+      <%= svg_icon('info_circle', class: 'w-6 h-6 shrink-0') %>
+      <div class="space-y-2">
+        <ol class="list-decimal list-inside space-y-1">
+          <li><%= t('google_workspace_sso.setup_step_1') %></li>
+          <li><%= t('google_workspace_sso.setup_step_2') %></li>
+          <li><%= t('google_workspace_sso.setup_step_3') %></li>
+        </ol>
+      </div>
+    </div>
+    <div class="form-control mb-6">
+      <label for="google_workspace_sso_redirect_uri" class="label"><%= t('google_workspace_sso.redirect_uri') %></label>
+      <input id="google_workspace_sso_redirect_uri" type="text" value="<%= google_workspace_sso_callback_url %>" readonly autocomplete="off" class="base-input font-mono text-sm">
+    </div>
+    <% value = @encrypted_config.value || {} %>
+    <%= form_for @encrypted_config, url: settings_google_workspace_sso_path, method: :patch, html: { autocomplete: 'off', class: 'space-y-4' } do |f| %>
+      <%= f.fields_for :value do |ff| %>
+        <div class="form-control">
+          <%= ff.label :client_id, 'Client ID', class: 'label' %>
+          <%= ff.text_field :client_id, value: value['client_id'], required: true, class: 'base-input', placeholder: '1234567890-xxxx.apps.googleusercontent.com' %>
+        </div>
+        <div class="form-control">
+          <%= ff.label :client_secret, 'Client Secret', class: 'label' %>
+          <%= ff.password_field :client_secret, required: value['client_secret'].blank?, class: 'base-input', placeholder: value['client_secret'].present? ? '*************' : '' %>
+        </div>
+        <div class="form-control">
+          <%= ff.label :allowed_domains, t('google_workspace_sso.allowed_domains'), class: 'label' %>
+          <%= ff.text_field :allowed_domains, value: Array.wrap(value['allowed_domains']).join(', '), required: true, class: 'base-input', placeholder: 'example.com' %>
+          <span class="label-text-alt mt-1 text-base-content/70"><%= t('google_workspace_sso.allowed_domains_hint') %></span>
+        </div>
+      <% end %>
+      <div class="form-control pt-2">
+        <%= f.button button_title(title: t('save'), disabled_with: t('saving')), class: 'base-button' %>
+      </div>
+    <% end %>
+    <% if GoogleWorkspaceSso.configured?(@encrypted_config) %>
+      <div class="mt-8">
+        <h2 class="text-2xl font-bold mb-2"><%= t('preferences') %></h2>
+        <% account_config = AccountConfig.find_or_initialize_by(account: current_account, key: AccountConfig::FORCE_SSO_AUTH_KEY) %>
+        <% if can?(:manage, account_config) %>
+          <%= form_for account_config, url: account_configs_path, method: :post do |ff| %>
+            <%= ff.hidden_field :key %>
+            <div class="flex items-center justify-between gap-4 py-2.5">
+              <span class="text-left"><%= t('google_workspace_sso.disable_password_login') %></span>
+              <submit-form data-on="change" class="flex">
+                <%= ff.check_box :value, class: 'toggle', checked: account_config.value %>
+              </submit-form>
+            </div>
+          <% end %>
+          <p class="text-sm text-base-content/70">
+            <%= t('google_workspace_sso.disable_password_login_hint', env: GoogleWorkspaceSso::ALLOW_PASSWORD_LOGIN_ENV) %>
+          </p>
+          <% if ENV[GoogleWorkspaceSso::ALLOW_PASSWORD_LOGIN_ENV] == 'true' %>
+            <div class="alert alert-warning mt-4">
+              <%= svg_icon('alert_circle', class: 'w-6 h-6 shrink-0') %>
+              <span><%= t('google_workspace_sso.password_login_allowed_by_env', env: GoogleWorkspaceSso::ALLOW_PASSWORD_LOGIN_ENV) %></span>
+            </div>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+    <% if @encrypted_config.persisted? %>
+      <div class="flex justify-center pt-8">
+        <%= button_to t('google_workspace_sso.remove_settings'), settings_google_workspace_sso_path, method: :delete, class: 'link', data: { turbo_confirm: t('are_you_sure_') } %>
+      </div>
+    <% end %>
+  </div>
+  <div class="w-0 lg:w-52"></div>
+</div>

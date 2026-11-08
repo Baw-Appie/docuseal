@@ -1,0 +1,5 @@
+<% if GoogleWorkspaceSso.available? && can?(:manage, EncryptedConfig.new(key: GoogleWorkspaceSso::CONFIG_KEY, account: current_account)) && true_user == current_user %>
+  <li>
+    <%= link_to t('google_workspace_sso.nav_title'), settings_google_workspace_sso_path, class: 'text-base hover:bg-base-300', data: nav_link_data %>
+  </li>
+<% end %>
