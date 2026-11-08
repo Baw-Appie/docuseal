@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Gemfile 에서 jwt 는 require: false 이므로 다른 gem 의 로드 순서에 의존하지 않도록 직접 불러온다.
+require 'jwt'
+
 # Google Workspace(OpenID Connect) 로그인과 이메일/비밀번호 로그인 차단 기능.
 #
 # 이 포크 전용 기능이다. 업스트림(DocuSeal) 병합 시 충돌을 줄이기 위해
