@@ -7,13 +7,16 @@
     <% end %>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <%= csrf_meta_tags %>
+    <% if signed_in? %>
+      <meta name="load-chunks">
+    <% end %>
     <meta name="turbo-refresh-method" content="morph">
     <meta name="turbo-refresh-scroll" content="preserve">
     <% if ENV['ROLLBAR_CLIENT_TOKEN'] %>
       <meta name="rollbar-token" content="<%= ENV.fetch('ROLLBAR_CLIENT_TOKEN', nil) %>">
-      <%= javascript_pack_tag 'rollbar', 'application', defer: true %>
+      <%= javascript_pack_tag 'rollbar', 'application', defer: true, data: { turbo_track: 'reload' } %>
     <% else %>
-      <%= javascript_pack_tag 'application', defer: true %>
+      <%= javascript_pack_tag 'application', defer: true, data: { turbo_track: 'reload' } %>
     <% end %>
     <% if canonical_url = content_for(:canonical_url) %>
       <link href="<%= canonical_url %>" rel="canonical">
@@ -28,9 +31,7 @@
         <open-modal src="<%= url_for(**url_params, params: modal_uri.query_values) %>"></open-modal>
       <% end %>
     <% end %>
-    <% unless content_for?(:native_modal) %>
-      <turbo-frame id="modal"></turbo-frame>
-    <% end %>
+    <turbo-frame id="modal"></turbo-frame>
     <turbo-frame id="drawer"></turbo-frame>
     <%= render turbo_native_app? ? 'shared/native_navbar' : 'shared/navbar' %>
     <main class="max-w-6xl mx-auto px-4 md:px-2 mb-8">

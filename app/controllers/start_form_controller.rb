@@ -10,6 +10,7 @@ class StartFormController < ApplicationController
   around_action :with_browser_locale, only: %i[show update completed]
   before_action :maybe_redirect_com, only: %i[show completed]
   before_action :load_template
+  before_action :maybe_render_not_found_for_search_bot, only: %i[show completed]
   before_action :authorize_start!, only: :update
 
   def show
@@ -93,8 +94,11 @@ class StartFormController < ApplicationController
 
     blank_fields = required_fields.select { |key| submitter_params[key].blank? }
 
+    is_invalid_email = required_fields.include?('email') && submitter_params[:email].present? &&
+                       !submitter_params[:email].match?(User::VALIDATE_EMAIL_REGEXP)
+
     submitter =
-      if blank_fields.present?
+      if blank_fields.present? || is_invalid_email
         Submitter.new(submitter_params)
       else
         Submitters::StartForm.find_or_initialize_submitter(
@@ -104,6 +108,12 @@ class StartFormController < ApplicationController
       end
 
     blank_fields.each { |key| submitter.errors.add(key.to_sym, :blank) }
+
+    if is_invalid_email
+      Rollbar.warning("Invalid start form email: #{submitter_params[:email]}") if defined?(Rollbar)
+
+      submitter.errors.add(:email, :invalid)
+    end
 
     submitter
   end
@@ -137,6 +147,14 @@ class StartFormController < ApplicationController
 
   def load_template
     @template = Template.find_by!(slug: params[:slug] || params[:start_form_slug])
+  end
+
+  def maybe_render_not_found_for_search_bot
+    return unless DetectBrowserDevice.search_bot?(request.user_agent)
+
+    Rollbar.warning("Search bot: template #{@template.id}") if defined?(Rollbar)
+
+    raise ActionController::RoutingError, I18n.t('not_found')
   end
 
   def multiple_submitters_error_message

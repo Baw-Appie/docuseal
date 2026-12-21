@@ -232,8 +232,7 @@ module Submitters
   def build_document_filename(submitter, blob, filename_format)
     return blob.filename.to_s if filename_format.blank?
 
-    filename = filename_format.gsub('{document.name}', blob.filename.base)
-    filename = ReplaceEmailVariables.call(filename, submitter:)
+    filename = filename_format.gsub('{document.name}', FilenameUtils.basename(blob[:filename]))
 
     filename = filename.gsub(' - {submission.status}') do
       if submitter.submission.completed_at?
@@ -254,6 +253,8 @@ module Submitters
 
       I18n.l(completed_at.in_time_zone(submitter.account.timezone), format: :short)
     end
+
+    filename = ReplaceEmailVariables.call(filename, submitter:)
 
     "#{filename}.#{blob.filename.extension}".tr('/', '-')
   end

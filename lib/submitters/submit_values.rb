@@ -11,6 +11,7 @@ module Submitters
     REQUIRED_FIELD_TYPES = %w[payment kba verification].freeze
     CHOICE_FIELD_TYPES = %w[radio multiple select].freeze
     BOOLEAN_VALUES = [true, false].freeze
+    MAX_FORMULA_SIZE = 100_000
 
     STRFTIME_MAP = {
       'hour' => '%-k',
@@ -75,13 +76,14 @@ module Submitters
       submitter.completed_at = Time.current
       submitter.ip = request.remote_ip
       submitter.ua = request.user_agent
-      submitter.timezone = request.params[:timezone]
+      submitter.timezone = request.params[:timezone] if ActiveSupport::TimeZone[request.params[:timezone].to_s]
 
       submitter.values = merge_default_values(submitter)
 
       required_field_uuids_acc = Set.new
 
-      submitter.values = maybe_remove_condition_values(submitter, required_field_uuids_acc:)
+      submitter.values = maybe_remove_condition_values(submitter, formula_values: build_formula_values(submitter),
+                                                                  required_field_uuids_acc:)
 
       formula_values = build_formula_values(submitter)
 
@@ -204,10 +206,10 @@ module Submitters
       default_values.compact_blank.merge(submitter.values)
     end
 
-    def build_formula_values(submitter)
-      submission_values = nil
+    def build_formula_values(submitter, submission_values: nil)
+      submission = submitter.submission
 
-      computed_values = submitter.submission.template_fields.each_with_object({}) do |field, acc|
+      computed_values = (submission.template_fields || submission.template.fields).each_with_object({}) do |field, acc|
         next if field['submitter_uuid'] != submitter.uuid
         next if field['type'] == 'payment'
 
@@ -244,19 +246,25 @@ module Submitters
     def normalize_formula(formula, submission, depth: 0, submission_values: nil)
       raise ValidationError, 'Formula infinite loop' if depth > 10
 
-      formula.gsub(/{{(.*?)}}/) do |match|
-        uuid = Regexp.last_match(1)
+      normalized_formula =
+        formula.gsub(/{{(.*?)}}/) do |match|
+          uuid = Regexp.last_match(1)
 
-        if (nested_formula = submission.fields_uuid_index.dig(uuid, 'preferences', 'formula').presence)
-          if check_field_conditions(submission_values, submission.fields_uuid_index[uuid], submission.fields_uuid_index)
-            "(#{normalize_formula(nested_formula, submission, depth: depth + 1, submission_values:)})"
+          if (nested_formula = submission.fields_uuid_index.dig(uuid, 'preferences', 'formula').presence)
+            if check_field_conditions(submission_values, submission.fields_uuid_index[uuid],
+                                      submission.fields_uuid_index)
+              "(#{normalize_formula(nested_formula, submission, depth: depth + 1, submission_values:)})"
+            else
+              '0'
+            end
           else
-            '0'
+            match
           end
-        else
-          match
         end
-      end
+
+      raise ValidationError, 'Formula is too long' if normalized_formula.size > MAX_FORMULA_SIZE
+
+      normalized_formula
     end
 
     def calculate_formula_value(_formula, _values, _submission)
@@ -297,17 +305,17 @@ module Submitters
                                 field:)
     end
 
-    def maybe_remove_condition_values(submitter, required_field_uuids_acc: nil)
+    def maybe_remove_condition_values(submitter, formula_values: {}, required_field_uuids_acc: nil)
       submission = submitter.submission
 
-      submitters_values = nil
+      submitters_values = formula_values.merge(merge_submitters_values(submitter)) if formula_values.present?
       has_other_submitters = submission.template_submitters.size > 1
 
       has_document_conditions = submission_has_document_conditions?(submission)
 
       attachments_index =
         if has_document_conditions
-          submitters_values = merge_submitters_values(submitter)
+          submitters_values ||= merge_submitters_values(submitter)
 
           Submissions.filtered_conditions_schema(submission, values: submitters_values)
                      .index_by { |i| i['attachment_uuid'] }

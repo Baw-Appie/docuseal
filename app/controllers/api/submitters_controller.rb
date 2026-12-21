@@ -36,7 +36,6 @@ module Api
       render json: Submitters::SerializeForApi.call(@submitter, with_template: true, with_events: true, params:)
     end
 
-    # rubocop:disable-next Metrics/MethodLength
     def update
       submission = @submitter.submission
       role = submission.template_submitters.find { |e| e['uuid'] == @submitter.uuid }['name']
@@ -158,7 +157,9 @@ module Api
 
       if attrs[:completed]
         submitter.values = Submitters::SubmitValues.merge_default_values(submitter)
-        submitter.values = Submitters::SubmitValues.maybe_remove_condition_values(submitter)
+        submitter.values = Submitters::SubmitValues.maybe_remove_condition_values(
+          submitter, formula_values: Submitters::SubmitValues.build_formula_values(submitter)
+        )
 
         formula_values = Submitters::SubmitValues.build_formula_values(submitter)
 

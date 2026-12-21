@@ -25,7 +25,6 @@ Rails.application.routes.draw do
 
   namespace :api, defaults: { format: :json } do
     resource :user, only: %i[show]
-    resources :submitter_form_views, only: %i[create]
     resources :submitters, only: %i[index show update]
     resources :submissions, only: %i[index show create update destroy] do
       resources :documents, only: %i[index], controller: 'submission_documents'
@@ -70,6 +69,7 @@ Rails.application.routes.draw do
     resources :unarchive, only: %i[create], controller: 'submissions_unarchive'
     resources :events, only: %i[index], controller: 'submission_events'
     resources :download, only: %i[index], controller: 'submissions_download'
+    resources :documents_metadata, only: %i[index], controller: 'submission_documents_metadata'
     resources :resend_email, only: %i[create], controller: 'submissions_resend_email'
     get ':tab', action: :show, on: :member, as: :tab, constraints: { tab: /recipients/ }
   end
@@ -101,6 +101,7 @@ Rails.application.routes.draw do
     resources :documents, only: %i[index create], controller: 'template_documents'
     resources :documents_modify, only: %i[create], controller: 'template_documents_modify'
     resources :documents_page_objects, only: %i[index], controller: 'template_documents_page_objects'
+    resources :documents_metadata, only: %i[index], controller: 'template_documents_metadata'
     resources :documents_crop, only: %i[index create], controller: 'template_documents_crop'
     resources :clone_and_replace, only: %i[create], controller: 'templates_clone_and_replace'
     resources :detect_fields, only: %i[create], controller: 'templates_detect_fields' unless Docuseal.multitenant?
@@ -125,11 +126,11 @@ Rails.application.routes.draw do
   resource :blobs_proxy, only: %i[show], path: '/blobs_proxy/:signed_uuid/*filename',
                          controller: 'api/active_storage_blobs_proxy'
 
-  if Docuseal.multitenant?
-    get '/disk/:encoded_key/*filename' => 'active_storage/disk#show', as: :rails_disk_service if Rails.env.local?
-
-    ActiveSupport.run_load_hooks(:multitenant_routes, self)
+  if !Docuseal.multitenant? || Rails.env.local?
+    get '/disk/:encoded_key/*filename' => 'active_storage/disk#show', as: :rails_disk_service
   end
+
+  ActiveSupport.run_load_hooks(:multitenant_routes, self) if Docuseal.multitenant?
 
   resources :start_form, only: %i[show update], path: 'd', param: 'slug' do
     get :completed

@@ -50,13 +50,13 @@ const token = jwt.sign({
       "user_email": {
         "type": "string",
         "required": true,
-        "description": "Email of the owner of the API signing key - admin user email."
+        "description": "Email of the DocuSeal account admin user who owns the API key used to sign the token."
       },
       "integration_email": {
         "type": "string",
         "required": false,
-        "description": "Email of the user to create a template for.",
-        "example": "signer@example.com"
+        "description": "Email of the user in your application for whom the form builder is embedded (for example, your SaaS user email). It can be any email address and does not need to belong to an existing DocuSeal user.",
+        "example": "customer@company.com"
       },
       "template_id": {
         "type": "number",
@@ -228,10 +228,17 @@ const token = jwt.sign({
           "required": false,
           "description": "Field height in pixels."
         },
-        "format": {
-          "type": "string",
+        "preferences": {
+          "type": "object",
           "required": false,
-          "description": "Field format. Depends on the field type."
+          "description": "Field display preferences.",
+          "properties": {
+            "format": {
+              "type": "string",
+              "required": false,
+              "description": "Field format. Depends on the field type."
+            }
+          }
         },
         "options": {
           "type": "array",
@@ -357,10 +364,17 @@ const token = jwt.sign({
           "required": false,
           "description": "Field height in pixels."
         },
-        "format": {
-          "type": "string",
+        "preferences": {
+          "type": "object",
           "required": false,
-          "description": "Field format. Depends on the field type."
+          "description": "Field display preferences.",
+          "properties": {
+            "format": {
+              "type": "string",
+              "required": false,
+              "description": "Field format. Depends on the field type."
+            }
+          }
         },
         "options": {
           "type": "array",
@@ -510,7 +524,7 @@ const token = jwt.sign({
     "type": "string",
     "required": false,
     "default": "en",
-    "description": "UI language, 'en', 'es', 'de', 'fr', 'pt', 'nl', 'he', 'ar' languages are available."
+    "description": "UI language, 'en', 'es', 'it', 'de', 'fr', 'pt', 'nl', 'he', 'ar' languages are available."
   },
   "i18n": {
     "type": "object",

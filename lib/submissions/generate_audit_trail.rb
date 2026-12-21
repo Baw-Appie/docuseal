@@ -231,7 +231,7 @@ module Submissions
               document.metadata['sha256'] || document.checksum,
               "\n",
               { text: "#{I18n.t('generated_at')}: ", font: [FONT_NAME, { variant: :bold }] },
-              "#{I18n.l(document.created_at.in_time_zone(timezone), format: :long, locale: account.locale)} " \
+              "#{I18n.l(document.created_at.in_time_zone(timezone), format: :long)} " \
               "#{TimeUtils.timezone_abbr(timezone, document.created_at)}"
             ], line_spacing: 1.3
           )
@@ -279,9 +279,9 @@ module Submissions
                 submission.template_submitters.size > 1 && {
                   text: "#{TextUtils.maybe_rtl_reverse(item['name'].to_s)}\n"
                 },
-                submitter.email && { text: "#{submitter.email}\n", font: [FONT_NAME, { variant: :bold }] },
-                submitter.name && { text: "#{TextUtils.maybe_rtl_reverse(submitter.name)}\n" },
-                submitter.phone && { text: "#{submitter.phone}\n" }
+                submitter.email && { text: "#{submitter.email.squish}\n", font: [FONT_NAME, { variant: :bold }] },
+                submitter.name && { text: "#{TextUtils.maybe_rtl_reverse(submitter.name.squish)}\n" },
+                submitter.phone && { text: "#{submitter.phone.squish}\n" }
               ].compact_blank, line_spacing: 1.3, padding: [0, 20, 0, 0]
             )
           ],
@@ -440,7 +440,7 @@ module Submissions
               composer.formatted_text_box([{ text: value.to_s.titleize }], padding: [0, 0, 10, 0])
             else
               if field['type'] == 'date'
-                value = TimeUtils.format_date_string(value, field.dig('preferences', 'format'), account.locale,
+                value = TimeUtils.format_date_string(value, field.dig('preferences', 'format'), I18n.locale,
                                                      timezone:)
               end
 
@@ -469,7 +469,7 @@ module Submissions
       end
 
       events_data = submission.submission_events.sort_by(&:event_timestamp).filter_map do |event|
-        next if event.event_type.in?(%w[bounce_email complaint_email])
+        next if event.event_type.in?(%w[bounce_email complaint_email fail_sms])
 
         submitter = submission.submitters.find { |e| e.id == event.submitter_id }
         versions = submitter_versions_index[submitter.id] || []
@@ -511,7 +511,7 @@ module Submissions
             from = event.data['old_email'].presence ||
                    versions.rfind { |v| v.created_at <= event.event_timestamp }&.then { |v| v.name || v.phone }
             from = TextUtils.maybe_rtl_reverse(from.to_s.squish)
-            I18n.t('submission_event_names.delegate_form_by_html', from:, to: event.data['email'])
+            I18n.t('submission_event_names.delegate_form_by_html', from:, to: event.data['email'].to_s.squish)
           elsif event.event_type.include?('send_')
             I18n.t("submission_event_names.#{event.event_type}_to_html", submitter_name:)
           else
@@ -533,7 +533,7 @@ module Submissions
         time_format = with_timestamp_seconds ? :detailed : :long
 
         [
-          "#{I18n.l(event.event_timestamp.in_time_zone(timezone), format: time_format, locale: account.locale)} " \
+          "#{I18n.l(event.event_timestamp.in_time_zone(timezone), format: time_format)} " \
           "#{TimeUtils.timezone_abbr(timezone, event.event_timestamp)}",
           composer.document.layout.formatted_text_box(text_box)
         ]

@@ -26,7 +26,7 @@
   <AccessibilityAreas
     v-if="withAccessibilityAreas || isAccessibilityMode"
     ref="areas"
-    :submitter-slug="submitterSlug"
+    :load-text-runs="loadTextRuns"
     :steps="stepFields"
     :readonly-conditional-fields="readonlyConditionalFields"
     :readonly-conditional-field-values="readonlyConditionalFieldValues"
@@ -42,7 +42,6 @@
     :with-label="withFieldLabels && !isAnonymousChecboxes && showFieldNames"
     :scroll-padding="scrollPadding"
     :attachments-index="attachmentsIndex"
-    :fetch-options="fetchOptions"
     :filled-fields-index="filledFieldsIndex"
     @focus-step="[saveStep(), currentField.type !== 'checkbox' ? isFormVisible = true : '', goToStep($event, false, true)]"
   />
@@ -139,6 +138,17 @@
         </span>
       </span>
     </button>
+  </Teleport>
+  <Teleport
+    v-if="isSearchOpen"
+    :to="searchContainer"
+  >
+    <Search
+      ref="search"
+      v-model="searchQuery"
+      :load-text-runs="loadTextRuns"
+      @close="isSearchOpen = false"
+    />
   </Teleport>
   <form
     v-if="!isCompleted && !isInvite"
@@ -660,7 +670,7 @@
         :native-platform="nativePlatform"
       />
       <nav
-        v-if="stepFields.length < 80"
+        v-if="stepFields.length > 2 && stepFields.length < 80"
         :aria-label="t('form_progress')"
         :aria-hidden="isCompleted"
         class="flex justify-center mt-3 sm:mt-4 mb-0 sm:mb-1 select-none"
@@ -684,7 +694,7 @@
       </nav>
       <div
         v-else
-        class="mt-5"
+        class="mt-3"
       />
     </div>
   </div>
@@ -694,6 +704,7 @@
 import FieldAreas from './areas'
 import FormulaFieldAreas from './formula_areas'
 import AccessibilityAreas from './accessibility_areas'
+import Search from './search'
 import ImageStep from './image_step'
 import SignatureStep from './signature_step'
 import InitialsStep from './initials_step'
@@ -753,6 +764,7 @@ export default {
   components: {
     FieldAreas,
     AccessibilityAreas,
+    Search,
     ImageStep,
     SignatureStep,
     AppearsOn,
@@ -835,6 +847,11 @@ export default {
       default: false
     },
     completeButtonToRef: {
+      type: Object,
+      required: false,
+      default: null
+    },
+    searchContainer: {
       type: Object,
       required: false,
       default: null
@@ -1016,6 +1033,16 @@ export default {
       required: false,
       default: false
     },
+    withSearch: {
+      type: Boolean,
+      required: false,
+      default: false
+    },
+    withClickEvents: {
+      type: Boolean,
+      required: false,
+      default: true
+    },
     viewToken: {
       type: String,
       required: false,
@@ -1093,7 +1120,10 @@ export default {
       submittedValues: {},
       isFormStarted: false,
       recalculateButtonDisabledKey: '',
-      isAccessibilityMode: false
+      isAccessibilityMode: false,
+      isMathLoaded: false,
+      isSearchOpen: false,
+      searchQuery: ''
     }
   },
   computed: {
@@ -1193,6 +1223,24 @@ export default {
     fieldsUuidIndex () {
       return this.fields.reduce((acc, f) => {
         acc[f.uuid] = f
+
+        return acc
+      }, {})
+    },
+    formulaFieldsUuidIndex () {
+      return this.fields.reduce((acc, f) => {
+        if (f.preferences?.formula && f.type !== 'payment') {
+          acc[f.uuid] = f
+        }
+
+        return acc
+      }, {})
+    },
+    readonlyValues () {
+      return this.fields.reduce((acc, f) => {
+        if (f.readonly) {
+          acc[f.uuid] = isEmpty(this.values[f.uuid]) ? f.default_value : this.values[f.uuid]
+        }
 
         return acc
       }, {})
@@ -1350,11 +1398,15 @@ export default {
   },
   beforeUnmount () {
     screen?.orientation?.removeEventListener('change', this.onOrientationChange)
+
+    window.removeEventListener('keydown', this.onWindowKeydown)
   },
   mounted () {
     this.submittedValues = JSON.parse(JSON.stringify(this.values))
 
     screen?.orientation?.addEventListener('change', this.onOrientationChange)
+
+    window.addEventListener('keydown', this.onWindowKeydown)
 
     if (this.currentUser) {
       this.fields.forEach((field) => {
@@ -1439,18 +1491,48 @@ export default {
       this.recalculateButtonDisabledKey = Math.random()
 
       if (!this.dryRun) {
-        Promise.all([
-          this.maybeTrackEmailClick(),
-          this.maybeTrackSmsClick()
-        ]).finally(() => {
+        Promise.all(this.withClickEvents
+          ? [
+              this.maybeTrackEmailClick(),
+              this.maybeTrackSmsClick()
+            ]
+          : []).finally(() => {
           this.trackViewForm()
         })
       }
     })
   },
   methods: {
+    normalizeFormula: FormulaFieldAreas.methods.normalizeFormula,
+    calculateFormula: FormulaFieldAreas.methods.calculateFormula,
+    dateFormulaValue: FormulaFieldAreas.methods.dateFormulaValue,
+    evalTextFormula: FormulaFieldAreas.methods.evalTextFormula,
+    loadCalculator () {
+      this.calculatorPromise ||= import('./calculator').then(({ Calculator }) => {
+        this.math = new Calculator()
+        this.isMathLoaded = true
+      })
+    },
     t (key) {
       return this.i18n[key] || i18n[this.language?.toLowerCase()]?.[key] || i18n[this.browserLanguage]?.[key] || i18n.en[key] || key
+    },
+    loadTextRuns () {
+      this.textRunsPromise ||= fetch(this.baseUrl + `/s/${this.submitterSlug}/metadata`, {
+        ...this.fetchOptions
+      }).then((resp) => resp.json()).then((data) => data.text_runs || {}).catch(() => ({}))
+
+      return this.textRunsPromise
+    },
+    onWindowKeydown (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'f' && this.withSearch && this.searchContainer && !this.nativePlatform) {
+        event.preventDefault()
+
+        this.isSearchOpen = true
+
+        this.$nextTick(() => this.$refs.search.focusInput())
+      } else if (event.key === 'Escape' && this.isSearchOpen) {
+        this.isSearchOpen = false
+      }
     },
     onOrientationChange (event) {
       this.orientation = event.target.type
@@ -1497,17 +1579,25 @@ export default {
       }
 
       const defaultValue = !field || isEmpty(field.default_value) ? null : field.default_value
+      const isFormulaField = !!field?.preferences?.formula && field.type !== 'payment'
+
+      if (isFormulaField && !this.isMathLoaded) {
+        this.loadCalculator()
+      }
+
+      const formulaValue = isFormulaField && this.isMathLoaded
+        ? (field.type === 'text' ? this.evalTextFormula(field) : this.calculateFormula(field))
+        : null
+      const fieldValue = formulaValue ?? this.values[condition.field_uuid] ?? defaultValue
 
       if (['empty', 'unchecked'].includes(condition.action)) {
-        return isEmpty(this.values[condition.field_uuid] ?? defaultValue)
+        return isEmpty(fieldValue)
       } else if (['not_empty', 'checked'].includes(condition.action)) {
-        return !isEmpty(this.values[condition.field_uuid] ?? defaultValue)
-      } else if (field?.type === 'number' && ['equal', 'not_equal', 'greater_than', 'less_than'].includes(condition.action)) {
-        const value = this.values[condition.field_uuid] ?? defaultValue
+        return !isEmpty(fieldValue)
+      } else if ((field?.type === 'number' && ['equal', 'not_equal', 'greater_than', 'less_than'].includes(condition.action)) || (['radio', 'select'].includes(field?.type) && ['greater_than', 'less_than'].includes(condition.action))) {
+        if (isEmpty(fieldValue) || isEmpty(condition.value)) return false
 
-        if (isEmpty(value) || isEmpty(condition.value)) return false
-
-        const actual = parseFloat(value)
+        const actual = parseFloat(fieldValue)
         const expected = parseFloat(condition.value)
 
         if (Number.isNaN(actual) || Number.isNaN(expected)) return false
@@ -1523,21 +1613,21 @@ export default {
           const option = field.options.find((o) => o.uuid === condition.value)
 
           if (option) {
-            const values = [this.values[condition.field_uuid] ?? defaultValue].flat()
+            const values = [fieldValue].flat()
 
             return values.includes(this.optionValue(option, field.options.indexOf(option)))
           } else {
             return false
           }
         } else {
-          return [this.values[condition.field_uuid] ?? defaultValue].flat().includes(condition.value)
+          return [fieldValue].flat().includes(condition.value)
         }
       } else if (['not_equal', 'does_not_contain'].includes(condition.action) && field) {
         if (field.options) {
           const option = field.options.find((o) => o.uuid === condition.value)
 
           if (option) {
-            const values = [this.values[condition.field_uuid] ?? defaultValue].flat()
+            const values = [fieldValue].flat()
 
             return !values.includes(this.optionValue(option, field.options.indexOf(option)))
           } else {
@@ -1644,11 +1734,11 @@ export default {
           }
 
           this.enableScrollIntoField = false
-          this.$refs.form.querySelector('input[type="date"], input[type="number"], input[type="text"], input[type="tel"], textarea, select')?.focus()
+          this.$refs.form?.querySelector('input[type="date"], input[type="number"], input[type="text"], input[type="tel"], textarea, select')?.focus()
           this.enableScrollIntoField = true
 
           if (clickUpload && !this.values[this.currentField.uuid] && ['file', 'image'].includes(this.currentField.type)) {
-            this.$refs.form.querySelector('input[type="file"]')?.click()
+            this.$refs.form?.querySelector('input[type="file"]')?.click()
           }
         }
       })

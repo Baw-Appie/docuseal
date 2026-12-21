@@ -14,7 +14,6 @@ module Submissions
 
     module_function
 
-    # rubocop:disable-next Metrics
     def call(submission, submitters = nil, params = {}, with_events: true, with_documents: true, with_values: true,
              expires_at: Accounts.link_expires_at(Account.new(id: submission.account_id)))
       submitters ||= submission.submitters.preload(documents_attachments: :blob, attachments_attachments: :blob)
@@ -28,6 +27,7 @@ module Submissions
 
       json['variables'] = (submission.variables || {}).as_json
       json['created_by_user'] ||= nil
+      json['template'] ||= nil
 
       if with_events
         json['submission_events'] = Submitters::SerializeForApi.serialize_events(submission.submission_events)
